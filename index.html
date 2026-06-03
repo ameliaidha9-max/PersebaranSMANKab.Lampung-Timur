@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WebGIS SMA Negeri — Lampung Timur</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ── RESET & BASE ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #0f2744;
+      --blue:    #1a5fa8;
+      --accent:  #e8a020;
+      --red:     #c0392b;
+      --green:   #1e7e45;
+      --light:   #f4f7fb;
+      --border:  #dde4ef;
+      --text:    #1c2b40;
+      --muted:   #6b7a95;
+      --white:   #ffffff;
+      --sidebar: 320px;
+      --nav:     60px;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--light);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── NAVBAR ───────────────────────────────────────────── */
+    nav {
+      height: var(--nav);
+      background: var(--navy);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 16px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+      z-index: 1000;
+    }
+
+    .nav-logo {
+      width: 38px; height: 38px;
+      background: var(--accent);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; flex-shrink: 0;
+    }
+
+    .nav-title h1 {
+      font-size: 15px; font-weight: 800;
+      color: var(--white); letter-spacing: 0.3px;
+      line-height: 1.2;
+    }
+    .nav-title p {
+      font-size: 10px; color: #8fafd4;
+      font-weight: 500; letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .nav-links {
+      margin-left: auto;
+      display: flex; gap: 4px;
+    }
+    .nav-links a {
+      color: #8fafd4; text-decoration: none;
+      font-size: 13px; font-weight: 600;
+      padding: 7px 14px; border-radius: 8px;
+      transition: all 0.2s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      background: rgba(255,255,255,0.1);
+      color: var(--white);
+    }
+    .nav-links a.active { color: var(--accent); }
+
+    /* ── MAIN LAYOUT ──────────────────────────────────────── */
+    .main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── MAP AREA ─────────────────────────────────────────── */
+    .map-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Filter bar above map */
+    .filter-bar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .filter-bar-title {
+      font-size: 12px; font-weight: 700;
+      color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.8px; margin-right: 4px;
+    }
+
+    .chip {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 12px; font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: var(--white);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.18s;
+      white-space: nowrap;
+    }
+    .chip:hover { border-color: var(--blue); color: var(--blue); }
+    .chip.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: var(--white);
+    }
+    .chip.active-all {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: var(--white);
+    }
+
+    .search-wrap {
+      margin-left: auto;
+      position: relative;
+    }
+    .search-wrap input {
+      padding: 7px 12px 7px 34px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      width: 200px;
+      transition: border-color 0.2s;
+      color: var(--text);
+    }
+    .search-wrap input:focus { border-color: var(--blue); }
+    .search-wrap::before {
+      content: '🔍';
+      position: absolute; left: 10px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+    }
+
+    /* Map itself */
+    #map {
+      flex: 1;
+      z-index: 1;
+    }
+
+    /* Legenda overlay on map */
+    .legenda {
+      position: absolute;
+      bottom: 28px; left: 16px;
+      z-index: 500;
+      background: white;
+      border-radius: 10px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+      font-size: 12px;
+      border: 1px solid var(--border);
+    }
+    .legenda-title {
+      font-weight: 700; font-size: 11px;
+      color: var(--muted); text-transform: uppercase;
+      letter-spacing: 0.8px; margin-bottom: 8px;
+    }
+    .leg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .leg-dot {
+      width: 12px; height: 12px;
+      border-radius: 50%; flex-shrink: 0;
+      border: 2px solid white;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.2);
+    }
+    .leg-row span { font-weight: 500; color: var(--text); }
+
+    /* ── SIDEBAR ──────────────────────────────────────────── */
+    .sidebar {
+      width: var(--sidebar);
+      background: var(--white);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sidebar-section {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .section-header {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 13px; font-weight: 700;
+      color: var(--navy);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .count-badge {
+      background: var(--navy);
+      color: white;
+      font-size: 11px; font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-family: 'DM Mono', monospace;
+    }
+
+    /* Kecamatan filter pills in sidebar */
+    .kec-pills {
+      display: flex; flex-wrap: wrap; gap: 5px;
+    }
+    .kec-pill {
+      padding: 4px 10px;
+      border-radius: 14px;
+      font-size: 11px; font-weight: 600;
+      border: 1.5px solid var(--border);
+      background: var(--light);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.18s;
+      white-space: nowrap;
+    }
+    .kec-pill:hover { border-color: var(--blue); color: var(--blue); }
+    .kec-pill.active {
+      background: var(--blue); border-color: var(--blue);
+      color: white;
+    }
+    .kec-pill.all-active {
+      background: var(--navy); border-color: var(--navy); color: white;
+    }
+
+    /* School list */
+    .school-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+    }
+    .school-list::-webkit-scrollbar { width: 4px; }
+    .school-list::-webkit-scrollbar-track { background: transparent; }
+    .school-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .school-card {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 10px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--light);
+      transition: background 0.15s;
+    }
+    .school-card:hover { background: var(--light); }
+    .school-card.highlighted { background: #eef5ff; }
+
+    .school-num {
+      width: 26px; height: 26px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: white;
+      font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .school-info { flex: 1; min-width: 0; }
+    .school-name {
+      font-size: 13px; font-weight: 700;
+      color: var(--text); line-height: 1.3;
+    }
+    .school-kec {
+      font-size: 11px; color: var(--muted);
+      font-weight: 500; margin-top: 2px;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .school-coords {
+      font-size: 10px; color: var(--border);
+      font-family: 'DM Mono', monospace; margin-top: 3px;
+    }
+
+    /* ── CUSTOM LEAFLET MARKER ────────────────────────────── */
+    .custom-marker {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 3px solid white;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px;
+      transition: transform 0.2s;
+    }
+    .custom-marker:hover { transform: scale(1.2); }
+
+    /* ── POPUP ────────────────────────────────────────────── */
+    .leaflet-popup-content-wrapper {
+      border-radius: 12px !important;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.18) !important;
+      border: 1px solid var(--border) !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+    .leaflet-popup-content { margin: 0 !important; width: auto !important; }
+    .leaflet-popup-tip { display: none; }
+
+    .popup-inner {
+      min-width: 220px;
+    }
+    .popup-header {
+      background: var(--navy);
+      color: white;
+      padding: 10px 14px 8px;
+    }
+    .popup-header .popup-icon { font-size: 18px; margin-bottom: 2px; }
+    .popup-header h3 {
+      font-size: 14px; font-weight: 800; line-height: 1.3;
+    }
+    .popup-body { padding: 10px 14px; }
+    .popup-row {
+      display: flex; gap: 8px; align-items: flex-start;
+      margin-bottom: 6px;
+    }
+    .popup-label {
+      font-size: 10px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.6px;
+      min-width: 70px; flex-shrink: 0;
+    }
+    .popup-val {
+      font-size: 12px; font-weight: 600; color: var(--text);
+      font-family: 'DM Mono', monospace;
+    }
+    .popup-val.name-val {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13px;
+    }
+
+    /* ── STATS ────────────────────────────────────────────── */
+    .stats-strip {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .stat-item {
+      flex: 1;
+      padding: 10px 12px;
+      text-align: center;
+      border-right: 1px solid var(--border);
+    }
+    .stat-item:last-child { border-right: none; }
+    .stat-num {
+      font-size: 20px; font-weight: 800;
+      color: var(--navy); font-family: 'DM Mono', monospace;
+      line-height: 1;
+    }
+    .stat-label {
+      font-size: 9px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px;
+    }
+
+    /* ── EMPTY STATE ──────────────────────────────────────── */
+    .empty-state {
+      padding: 32px 16px;
+      text-align: center;
+      color: var(--muted);
+      display: none;
+    }
+    .empty-state .empty-icon { font-size: 32px; margin-bottom: 8px; }
+    .empty-state p { font-size: 13px; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<!-- ── NAVBAR ─────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-logo">🏫</div>
+  <div class="nav-title">
+    <h1>WebGIS SMA Negeri Lampung Timur</h1>
+    <p>Pemetaan Sebaran Lokasi Sekolah</p>
+  </div>
+  <div class="nav-links">
+    <a href="#" class="active" onclick="showSection('peta')">🗺️ Peta</a>
+    <a href="#" onclick="showSection('statistik')">📊 Statistik</a>
+    <a href="#" onclick="showSection('daftar')">📋 Daftar</a>
+    <a href="#" onclick="showSection('tentang')">ℹ️ Tentang</a>
+  </div>
+</nav>
+
+<!-- ── MAIN ────────────────────────────────────────────────── -->
+<div class="main">
+
+  <!-- MAP AREA -->
+  <div class="map-area" style="position:relative;">
+
+    <!-- Filter chips above map -->
+    <div class="filter-bar">
+      <span class="filter-bar-title">🗺️ Peta Sebaran SMA Negeri</span>
+      <button class="chip active-all" id="chip-semua" onclick="filterKecamatan('semua')">Semua</button>
+      <!-- kecamatan chips will be injected here -->
+      <div id="kec-chips-map"></div>
+      <div class="search-wrap">
+        <input type="text" id="searchInput" placeholder="Cari nama sekolah..." oninput="doSearch(this.value)"/>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- Legenda -->
+    <div class="legenda">
+      <div class="legenda-title">Legenda</div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#1a5fa8;"></div>
+        <span>SMA Negeri</span>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:#e8a020;"></div>
+        <span>Dipilih / Fokus</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <!-- Stats -->
+    <div class="stats-strip">
+      <div class="stat-item">
+        <div class="stat-num" id="stat-total">20</div>
+        <div class="stat-label">Total Sekolah</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="stat-tampil">20</div>
+        <div class="stat-label">Ditampilkan</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num">19</div>
+        <div class="stat-label">Kecamatan</div>
+      </div>
+    </div>
+
+    <!-- Filter Kecamatan sidebar -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span class="section-title">📍 Filter Kecamatan</span>
+      </div>
+      <div class="kec-pills" id="kec-pills-sidebar">
+        <button class="kec-pill all-active" onclick="filterKecamatan('semua')">Semua</button>
+      </div>
+    </div>
+
+    <!-- Daftar Sekolah -->
+    <div class="sidebar-section" style="padding-bottom:0; border-bottom:none;">
+      <div class="section-header">
+        <span class="section-title">🏫 Daftar Sekolah</span>
+        <span class="count-badge" id="daftar-count">20 sekolah</span>
+      </div>
+    </div>
+
+    <div class="school-list" id="schoolList"></div>
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🔍</div>
+      <p>Tidak ada sekolah ditemukan</p>
+    </div>
+
+  </div>
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ── DATA GEOJSON (embedded) ─────────────────────────────────
+const GEOJSON = {"type":"FeatureCollection","name":"TITIK_SMAN_LAMTIM","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 KIBANG","kecamatan":"Metro Kibang","latitude":-5.199197,"longitude":105.320253},"geometry":{"type":"Point","coordinates":[105.320253,-5.199197]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 BATANGHARI","kecamatan":"Batanghari","latitude":-5.157014,"longitude":105.375031},"geometry":{"type":"Point","coordinates":[105.375031,-5.157014]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 SEKAMPUNG","kecamatan":"Sekampung","latitude":-5.141264,"longitude":105.499481},"geometry":{"type":"Point","coordinates":[105.499481,-5.141264]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 2 SEKAMPUNG","kecamatan":"Sekampung","latitude":-5.156275,"longitude":105.410678},"geometry":{"type":"Point","coordinates":[105.410678,-5.156275]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 MARGA TIGA","kecamatan":"Margatiga","latitude":-5.136717,"longitude":105.524478},"geometry":{"type":"Point","coordinates":[105.524478,-5.136717]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 SEKAMPUNG UDIK","kecamatan":"Sekampung Udik","latitude":-5.314517,"longitude":105.548478},"geometry":{"type":"Point","coordinates":[105.548478,-5.314517]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 JABUNG","kecamatan":"Jabung","latitude":-5.457069,"longitude":105.675456},"geometry":{"type":"Point","coordinates":[105.675456,-5.457069]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 LABUHAN MARINGGAI","kecamatan":"Labuhan Maringgai","latitude":-5.33025,"longitude":105.805922},"geometry":{"type":"Point","coordinates":[105.805922,-5.33025]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 WAY JEPARA","kecamatan":"Way Jepara","latitude":-5.172628,"longitude":105.689981},"geometry":{"type":"Point","coordinates":[105.689981,-5.172628]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 SUKADANA","kecamatan":"Sukadana","latitude":-5.060594,"longitude":105.550881},"geometry":{"type":"Point","coordinates":[105.550881,-5.060594]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 PEKALONGAN","kecamatan":"Pekalongan","latitude":-5.064781,"longitude":105.335111},"geometry":{"type":"Point","coordinates":[105.335111,-5.064781]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 RAMAN UTARA","kecamatan":"Raman Utara","latitude":-5.007906,"longitude":105.415275},"geometry":{"type":"Point","coordinates":[105.415275,-5.007906]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 PURBOLINGGO","kecamatan":"Purbolinggo","latitude":-4.953525,"longitude":105.507661},"geometry":{"type":"Point","coordinates":[105.507661,-4.953525]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 BANDAR SRIBHAWONO","kecamatan":"Bandar Sribhawono","latitude":-5.311622,"longitude":105.718986},"geometry":{"type":"Point","coordinates":[105.718986,-5.311622]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 MELINTING","kecamatan":"Melinting","latitude":-5.367994,"longitude":105.757219},"geometry":{"type":"Point","coordinates":[105.757219,-5.367994]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 GUNUNG PELINDUNG","kecamatan":"Gunung Pelindung","latitude":-5.453858,"longitude":105.743911},"geometry":{"type":"Point","coordinates":[105.743911,-5.453858]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 WAWAY KARYA","kecamatan":"Waway Karya","latitude":-5.432114,"longitude":105.571078},"geometry":{"type":"Point","coordinates":[105.571078,-5.432114]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 PASIR SAKTI","kecamatan":"Pasir Sakti","latitude":-5.508256,"longitude":105.775644},"geometry":{"type":"Point","coordinates":[105.775644,-5.508256]}},{"type":"Feature","properties":{"nama_sekolah":"SMAN 1 LABUHAN RATU","kecamatan":"Labuhan Ratu","latitude":-5.12935,"longitude":105.668033},"geometry":{"type":"Point","coordinates":[105.668033,-5.12935]}},{"type":"Feature","properties":{"nama_sekolah":"SMA N 1 WAY BUNGUR","kecamatan":"Way Bungur","latitude":-4.898861,"longitude":105.554347},"geometry":{"type":"Point","coordinates":[105.554347,-4.898861]}}]};
+
+// ── STATE ───────────────────────────────────────────────────
+let activeKec = 'semua';
+let searchQuery = '';
+let markerMap = {}; // nama_sekolah -> leaflet marker
+let activeMarker = null;
+
+// ── INIT MAP ────────────────────────────────────────────────
+const map = L.map('map', { zoomControl: true }).setView([-5.2, 105.6], 10);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: 'Leaflet | © OpenStreetMap contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// ── KECAMATAN LIST ──────────────────────────────────────────
+const kecamatans = [...new Set(GEOJSON.features.map(f => f.properties.kecamatan))].sort();
+
+// Build sidebar pills
+const pillsContainer = document.getElementById('kec-pills-sidebar');
+kecamatans.forEach(kec => {
+  const btn = document.createElement('button');
+  btn.className = 'kec-pill';
+  btn.textContent = kec;
+  btn.onclick = () => filterKecamatan(kec);
+  btn.id = 'pill-' + kec;
+  pillsContainer.appendChild(btn);
+});
+
+// Build top filter chips (abbreviated for space)
+const chipsContainer = document.getElementById('kec-chips-map');
+kecamatans.forEach(kec => {
+  const btn = document.createElement('button');
+  btn.className = 'chip';
+  btn.textContent = kec;
+  btn.onclick = () => filterKecamatan(kec);
+  btn.id = 'chip-' + kec;
+  chipsContainer.appendChild(btn);
+});
+
+// ── MAKE ICON ───────────────────────────────────────────────
+function makeIcon(color = '#1a5fa8', size = 26) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2.5"/>
+    <text x="12" y="16" text-anchor="middle" font-size="11" font-family="sans-serif" fill="white" font-weight="bold">S</text>
+  </svg>`;
+  return L.divIcon({
+    html: `<div style="width:${size}px;height:${size}px;">${svg}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size/2, size/2],
+    popupAnchor: [0, -size/2],
+    className: ''
+  });
+}
+
+// ── POPUP HTML ──────────────────────────────────────────────
+function makePopup(props) {
+  return `<div class="popup-inner">
+    <div class="popup-header">
+      <div class="popup-icon">🏫</div>
+      <h3>${props.nama_sekolah}</h3>
+    </div>
+    <div class="popup-body">
+      <div class="popup-row">
+        <span class="popup-label">Kecamatan</span>
+        <span class="popup-val name-val">${props.kecamatan}</span>
+      </div>
+      <div class="popup-row">
+        <span class="popup-label">Latitude</span>
+        <span class="popup-val">${props.latitude.toFixed(6)}</span>
+      </div>
+      <div class="popup-row">
+        <span class="popup-label">Longitude</span>
+        <span class="popup-val">${props.longitude.toFixed(6)}</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── ADD MARKERS ─────────────────────────────────────────────
+GEOJSON.features.forEach((feature, idx) => {
+  const props = feature.properties;
+  const [lng, lat] = feature.geometry.coordinates;
+  const marker = L.marker([lat, lng], { icon: makeIcon() });
+  marker.bindPopup(makePopup(props), { maxWidth: 280, className: 'custom-popup' });
+  marker.on('click', () => highlightCard(props.nama_sekolah, marker));
+  marker.addTo(map);
+  markerMap[props.nama_sekolah] = marker;
+});
+
+// ── BUILD SCHOOL LIST ────────────────────────────────────────
+function buildList(features) {
+  const list = document.getElementById('schoolList');
+  const empty = document.getElementById('emptyState');
+  const count = document.getElementById('daftar-count');
+  const statTampil = document.getElementById('stat-tampil');
+  list.innerHTML = '';
+
+  if (features.length === 0) {
+    empty.style.display = 'block';
+    count.textContent = '0 sekolah';
+    statTampil.textContent = '0';
+    return;
+  }
+  empty.style.display = 'none';
+  count.textContent = `${features.length} sekolah`;
+  statTampil.textContent = features.length;
+
+  features.forEach((f, i) => {
+    const p = f.properties;
+    const card = document.createElement('div');
+    card.className = 'school-card';
+    card.id = 'card-' + p.nama_sekolah;
+    card.innerHTML = `
+      <div class="school-num">${String(i+1).padStart(2,'0')}</div>
+      <div class="school-info">
+        <div class="school-name">${p.nama_sekolah}</div>
+        <div class="school-kec">${p.kecamatan}</div>
+        <div class="school-coords">${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}</div>
+      </div>`;
+    card.onclick = () => {
+      const marker = markerMap[p.nama_sekolah];
+      if (marker) {
+        map.setView(marker.getLatLng(), 14, { animate: true });
+        marker.openPopup();
+        highlightCard(p.nama_sekolah, marker);
+      }
+    };
+    list.appendChild(card);
+  });
+}
+
+// ── HIGHLIGHT CARD ───────────────────────────────────────────
+function highlightCard(nama, marker) {
+  // Reset previous
+  document.querySelectorAll('.school-card').forEach(c => c.classList.remove('highlighted'));
+  Object.values(markerMap).forEach(m => m.setIcon(makeIcon('#1a5fa8')));
+
+  // Highlight new
+  const card = document.getElementById('card-' + nama);
+  if (card) {
+    card.classList.add('highlighted');
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  if (marker) marker.setIcon(makeIcon('#e8a020', 32));
+  activeMarker = marker;
+}
+
+// ── FILTER ───────────────────────────────────────────────────
+function filterKecamatan(kec) {
+  activeKec = kec;
+
+  // Update chips & pills UI
+  document.getElementById('chip-semua').className = kec === 'semua' ? 'chip active-all' : 'chip';
+  document.querySelectorAll('[id^="chip-"],[id^="pill-"]').forEach(el => {
+    const ekc = el.id.replace('chip-','').replace('pill-','');
+    if (ekc === 'semua') return;
+    el.className = el.id.startsWith('chip') ? 'chip' : 'kec-pill';
+    if (ekc === kec) el.className += el.id.startsWith('chip') ? ' active' : ' active';
+  });
+  // sidebar all pill
+  document.querySelector('.kec-pill.all-active')?.classList.remove('all-active');
+  if (kec === 'semua') {
+    const allPill = pillsContainer.querySelector('button:first-child');
+    if (allPill) allPill.className = 'kec-pill all-active';
+  }
+
+  applyFilters();
+}
+
+function doSearch(val) {
+  searchQuery = val.toLowerCase();
+  applyFilters();
+}
+
+function applyFilters() {
+  const filtered = GEOJSON.features.filter(f => {
+    const p = f.properties;
+    const kecMatch = activeKec === 'semua' || p.kecamatan === activeKec;
+    const searchMatch = !searchQuery || p.nama_sekolah.toLowerCase().includes(searchQuery) || p.kecamatan.toLowerCase().includes(searchQuery);
+    return kecMatch && searchMatch;
+  });
+
+  // Show/hide markers
+  GEOJSON.features.forEach(f => {
+    const m = markerMap[f.properties.nama_sekolah];
+    const visible = filtered.some(ff => ff.properties.nama_sekolah === f.properties.nama_sekolah);
+    if (visible && !map.hasLayer(m)) m.addTo(map);
+    if (!visible && map.hasLayer(m)) map.removeLayer(m);
+  });
+
+  buildList(filtered);
+
+  // Fit map to visible markers
+  if (filtered.length > 0) {
+    const bounds = filtered.map(f => [f.properties.latitude, f.properties.longitude]);
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 13 });
+  }
+}
+
+// ── NAVBAR SECTION SWITCH (stub) ─────────────────────────────
+function showSection(sec) {
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  event.target.classList.add('active');
+  // For this demo, all sections show the map
+}
+
+// ── INITIAL RENDER ───────────────────────────────────────────
+buildList(GEOJSON.features);
+
+</script>
+</body>
+</html>
+<div class="nav-links">
+    <a href="#home" class="active">🏠 Home</a>
+    <a href="#peta">🗺️ Peta</a>
+    <a href="#profil">👨‍🎓 Profil</a>
+    <a href="#metodologi">📚 Metodologi</a>
+    <a href="#statistik">📊 Statistik</a>
+    <a href="#galeri">📷 Galeri</a>
+    <a href="#kontak">📞 Kontak</a>
+</div><!-- PROFIL -->
+<section id="profil" class="content-section" style="display:none;padding:20px;">
+    <h2>Profil Peneliti</h2>
+
+    <img src="img/foto.jpg"
+         alt="Foto Profil"
+         style="width:180px;border-radius:10px;margin-bottom:15px;">
+
+    <table>
+        <tr>
+            <td><b>Nama</b></td>
+            <td>: Idha Rahma Amelia</td>
+        </tr>
+        <tr>
+            <td><b>NPM</b></td>
+            <td>: 22xxxxxxxx</td>
+        </tr>
+        <tr>
+            <td><b>Program Studi</b></td>
+            <td>: Pendidikan Geografi</td>
+        </tr>
+        <tr>
+            <td><b>Universitas</b></td>
+            <td>: Universitas Lampung</td>
+        </tr>
+        <tr>
+            <td><b>Judul WebGIS</b></td>
+            <td>: Pemetaan Sebaran Lokasi SMA Negeri di Lampung Timur</td>
+        </tr>
+    </table>
+</section>
+<section id="tentang" class="content-section" style="display:none;padding:20px;">
+    <h2>Tentang WebGIS</h2>
+
+    <p>
+    WebGIS ini dibuat untuk menampilkan persebaran lokasi
+    SMA Negeri di Kabupaten Lampung Timur berbasis Sistem
+    Informasi Geografis (SIG).
+    </p>
+
+    <p>
+    Data diperoleh dari hasil digitasi Google Earth,
+    pengolahan data menggunakan QGIS, dan visualisasi
+    menggunakan Leaflet JS.
+    </p>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+const ctx = document.getElementById('chartSekolah');
+
+if(ctx){
+new Chart(ctx, {
+    type: 'bar',
+    data: {
+        labels: ['SMA Negeri'],
+        datasets: [{
+            label: 'Jumlah',
+            data: [20]
+        }]
+    }
+});
+}
+</script><section id="kontak" class="content-section" style="display:none;padding:20px;">
+    <h2>Kontak</h2>
+
+    <p>Email : idha@example.com</p>
+    <p>Instagram : @idharahma</p>
+    <p>Universitas Lampung</p>
+</section>
